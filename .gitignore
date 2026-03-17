@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+hermes.db
+hermes.log
+config/google_credentials.json
+config/kalshi_private_key.pem
+*.egg-info/
+dist/
+build/
+.pytest_cache/
