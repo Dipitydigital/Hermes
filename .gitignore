@@ -11,3 +11,6 @@ config/kalshi_private_key.pem
 dist/
 build/
 .pytest_cache/
+
+# External reference repositories
+reference_bot/

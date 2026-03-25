@@ -71,6 +71,29 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_file: str = "hermes.log"
 
+    # -- Chronos Configuration ------------------------------------------------
+    chronos_enabled: bool = False
+    chronos_tier1_threshold: float = 0.5
+    chronos_min_sources: int = 3
+    chronos_min_regions: int = 2
+
+    # Chronos Phase Thresholds
+    chronos_phase_aggressive_max: float = 500.0
+    chronos_phase_growth_max: float = 5000.0
+
+    # Supabase (PostgreSQL)
+    supabase_url: str = ""
+    supabase_key: str = ""
+    supabase_service_key: str = ""
+
+    # Twitter/X API
+    twitter_enabled: bool = False
+    twitter_bearer_token: str = ""
+
+    # Dashboard
+    dashboard_enabled: bool = True
+    dashboard_port: int = 8080
+
     # -- Computed Properties --------------------------------------------------
     @property
     def max_bet_size(self) -> float:

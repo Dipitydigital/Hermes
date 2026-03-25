@@ -102,19 +102,25 @@ class KalshiClient(Exchange):
 
     def _sign_request(self, timestamp_ms: int, method: str, path: str) -> str:
         """
-        Sign a request using RSA-PSS (PKCS1v15 + SHA256).
+        Sign a request using RSA-PSS with SHA256.
         Kalshi expects: base64(sign(timestamp + method + path))
         """
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import padding
 
-        message = f"{timestamp_ms}{method}{path}".encode()
+        # Strip query parameters from path before signing
+        path_without_query = path.split('?')[0]
+
+        message = f"{timestamp_ms}{method}{path_without_query}".encode('utf-8')
         signature = self._private_key.sign(
             message,
-            padding.PKCS1v15(),
+            padding.PSS(
+                mgf=padding.MGF1(hashes.SHA256()),
+                salt_length=padding.PSS.DIGEST_LENGTH
+            ),
             hashes.SHA256(),
         )
-        return base64.b64encode(signature).decode()
+        return base64.b64encode(signature).decode('utf-8')
 
     async def _request(
         self, method: str, path: str, json: dict = None, params: dict = None
@@ -122,9 +128,12 @@ class KalshiClient(Exchange):
         """Make an authenticated request to Kalshi API."""
         timestamp_ms = int(time.time() * 1000)
 
+        # Kalshi expects full path in signature (e.g., /trade-api/v2/portfolio/balance)
+        full_path = f"/trade-api/v2{path}"
+
         headers = {}
         if self._private_key:
-            signature = self._sign_request(timestamp_ms, method.upper(), path)
+            signature = self._sign_request(timestamp_ms, method.upper(), full_path)
             headers = {
                 "KALSHI-ACCESS-KEY": self.settings.kalshi_api_key,
                 "KALSHI-ACCESS-SIGNATURE": signature,
@@ -212,19 +221,50 @@ class KalshiClient(Exchange):
         if not ticker:
             return None
 
-        # Kalshi prices are in cents (0-100) → normalize to decimal
-        yes_price = (m.get("yes_ask", 50) or 50) / 100
-        no_price = (m.get("no_ask", 50) or 50) / 100
+        # Kalshi API uses two formats:
+        # - New format: yes_ask_dollars, yes_bid_dollars, volume_fp (strings)
+        # - Old format: yes_ask, yes_bid, volume (integers in cents)
 
-        # Also check last_price / yes_bid for better price data
-        if m.get("last_price"):
-            yes_price = m["last_price"] / 100
+        # Try new format first (dollars as strings)
+        yes_ask_str = m.get("yes_ask_dollars", "")
+        yes_bid_str = m.get("yes_bid_dollars", "")
+        no_ask_str = m.get("no_ask_dollars", "")
+        last_price_str = m.get("last_price_dollars", "")
+
+        if yes_ask_str:
+            yes_price = float(yes_ask_str) if yes_ask_str else 0.5
+            no_price = float(no_ask_str) if no_ask_str else (1.0 - yes_price)
+        else:
+            # Fall back to old format (cents)
+            yes_price = (m.get("yes_ask", 50) or 50) / 100
+            no_price = (m.get("no_ask", 50) or 50) / 100
+
+        # Use last trade price if available
+        if last_price_str and float(last_price_str) > 0:
+            yes_price = float(last_price_str)
             no_price = 1.0 - yes_price
+
+        # Parse volume (try _fp suffix first, then regular)
+        volume_str = m.get("volume_fp", m.get("volume_24h_fp", "0"))
+        volume = float(volume_str) if volume_str else 0.0
+        if volume == 0:
+            volume = float(m.get("volume", 0))
+
+        # Parse open interest
+        oi_str = m.get("open_interest_fp", "0")
+        open_interest = float(oi_str) if oi_str else 0.0
+        if open_interest == 0:
+            open_interest = float(m.get("open_interest", 0))
+
+        # Liquidity (available contracts)
+        yes_size_str = m.get("yes_ask_size_fp", "0")
+        liquidity = float(yes_size_str) if yes_size_str else 0.0
 
         # Determine status
         status_str = m.get("status", "open")
         status_map = {
             "open": MarketStatus.ACTIVE,
+            "active": MarketStatus.ACTIVE,
             "closed": MarketStatus.CLOSED,
             "settled": MarketStatus.RESOLVED,
         }
@@ -232,10 +272,11 @@ class KalshiClient(Exchange):
 
         # Parse end date
         end_date = None
-        if m.get("close_time"):
+        close_time = m.get("close_time") or m.get("expected_expiration_time")
+        if close_time:
             try:
                 end_date = datetime.fromisoformat(
-                    m["close_time"].replace("Z", "+00:00")
+                    close_time.replace("Z", "+00:00")
                 )
             except Exception:
                 pass
@@ -245,18 +286,18 @@ class KalshiClient(Exchange):
         category = event_ticker.split("-")[0] if event_ticker else ""
 
         return Market(
-            condition_id=ticker,  # Kalshi uses ticker as market ID
+            condition_id=ticker,
             question=m.get("title", m.get("subtitle", "")),
             slug=ticker,
             description=m.get("subtitle", ""),
             category=category,
             end_date=end_date,
-            yes_token_id=f"{ticker}:yes",  # Synthetic token IDs for uniformity
+            yes_token_id=f"{ticker}:yes",
             no_token_id=f"{ticker}:no",
             yes_price=round(yes_price, 4),
             no_price=round(no_price, 4),
-            volume=float(m.get("volume", 0)),
-            liquidity=float(m.get("open_interest", 0)),
+            volume=volume,
+            liquidity=liquidity if liquidity > 0 else open_interest,
             status=status,
             neg_risk=False,
             tags=[event_ticker] if event_ticker else [],

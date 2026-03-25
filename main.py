@@ -285,6 +285,14 @@ def parse_args():
         "--interval", type=int, default=30,
         help="Seconds between scan cycles (default: 30)"
     )
+    parser.add_argument(
+        "--chronos", action="store_true",
+        help="Enable Chronos timezone arbitrage strategy"
+    )
+    parser.add_argument(
+        "--dashboard", action="store_true",
+        help="Start the Chronos dashboard server"
+    )
     return parser.parse_args()
 
 
@@ -327,12 +335,40 @@ async def main():
         "cross_platform_arb": CrossPlatformArb,
     }
 
+    # Add Chronos strategy if enabled
+    if args.chronos or settings.chronos_enabled:
+        from chronos.strategy import ChronosStrategy
+        strategy_map["chronos"] = ChronosStrategy
+        console.print("[cyan]Chronos timezone arbitrage enabled[/cyan]")
+
+        # Start dashboard if requested
+        if args.dashboard or settings.dashboard_enabled:
+            import threading
+            import uvicorn
+
+            def run_dashboard():
+                from dashboard.api.main import app
+                uvicorn.run(
+                    app,
+                    host="0.0.0.0",
+                    port=settings.dashboard_port,
+                    log_level="warning",
+                )
+
+            dashboard_thread = threading.Thread(target=run_dashboard, daemon=True)
+            dashboard_thread.start()
+            console.print(f"[cyan]Dashboard running at http://localhost:{settings.dashboard_port}[/cyan]")
+
     for name in args.strategies.split(","):
         name = name.strip()
         if name in strategy_map:
             hermes.register_strategy(strategy_map[name])
         else:
             console.print(f"[yellow]Unknown strategy: {name}[/yellow]")
+
+    # Register Chronos if enabled via flag
+    if args.chronos and "chronos" not in args.strategies:
+        hermes.register_strategy(strategy_map["chronos"])
 
     if not hermes.strategies:
         console.print("[red]No strategies registered — exiting[/red]")

@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafeCompounder Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a24;
+            --border: #2a2a3a;
+            --text-primary: #e0e0e0;
+            --text-secondary: #888;
+            --text-muted: #555;
+            --accent: #00ff88;
+            --accent-dim: #00aa55;
+            --danger: #ff4444;
+            --warning: #ffaa00;
+            --profit: #00ff88;
+            --loss: #ff4444;
+        }
+
+        body {
+            font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .logo {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .ticker-bar {
+            display: flex;
+            gap: 20px;
+            font-size: 12px;
+        }
+
+        .ticker {
+            color: var(--text-secondary);
+        }
+
+        .ticker-value {
+            color: var(--text-primary);
+            margin-left: 4px;
+        }
+
+        .ticker-change.up { color: var(--profit); }
+        .ticker-change.down { color: var(--loss); }
+
+        .time {
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        /* Main Control Button */
+        .control-section {
+            padding: 20px 24px;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .btn-main {
+            padding: 16px 64px;
+            font-size: 18px;
+            font-weight: bold;
+            font-family: inherit;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .btn-run {
+            background: linear-gradient(135deg, #00ff88, #00cc66);
+            color: #000;
+        }
+
+        .btn-run:hover {
+            background: linear-gradient(135deg, #00cc66, #00aa55);
+            transform: scale(1.02);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #ff4444, #cc3333);
+            color: #fff;
+        }
+
+        .btn-stop:hover {
+            background: linear-gradient(135deg, #cc3333, #aa2222);
+            transform: scale(1.02);
+        }
+
+        .btn-reset {
+            padding: 16px 32px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-family: inherit;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-reset:hover {
+            border-color: var(--text-secondary);
+            color: var(--text-primary);
+        }
+
+        /* Status Indicator */
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.running {
+            background: var(--accent);
+        }
+
+        .status-dot.stopped {
+            background: var(--danger);
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Main Content */
+        .main-content {
+            padding: 0 24px 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-body {
+            padding: 16px;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .stat-value.profit { color: var(--profit); }
+        .stat-value.loss { color: var(--loss); }
+        .stat-value.neutral { color: var(--text-primary); }
+
+        .stat-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Trades Table */
+        .trades-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .trades-table th {
+            text-align: left;
+            padding: 8px 12px;
+            color: var(--text-muted);
+            font-weight: normal;
+            border-bottom: 1px solid var(--border);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .trades-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .trades-table tr:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .badge-buy { background: rgba(0, 255, 136, 0.2); color: var(--profit); }
+        .badge-sell { background: rgba(255, 68, 68, 0.2); color: var(--loss); }
+        .badge-yes { background: rgba(0, 200, 255, 0.2); color: #00c8ff; }
+        .badge-no { background: rgba(255, 170, 0, 0.2); color: var(--warning); }
+        .badge-open { background: rgba(255, 255, 255, 0.1); color: var(--text-secondary); }
+        .badge-won { background: rgba(0, 255, 136, 0.2); color: var(--profit); }
+        .badge-lost { background: rgba(255, 68, 68, 0.2); color: var(--loss); }
+
+        .pnl-positive { color: var(--profit); }
+        .pnl-negative { color: var(--loss); }
+
+        /* Chart Container */
+        .chart-container {
+            height: 250px;
+            position: relative;
+        }
+
+        .chart-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Footer */
+        .footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .footer-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .mode-badge {
+            padding: 4px 12px;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--accent);
+            border-radius: 4px;
+            color: var(--accent);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .connection-status {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .connection-status.connected {
+            color: var(--accent);
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Full width card */
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .trades-wrapper {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        /* Active positions */
+        .position-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--bg-secondary);
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+
+        .position-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .position-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .position-asset {
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .position-details {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .position-expiry {
+            font-size: 11px;
+            color: var(--warning);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">SAFE COMPOUNDER</div>
+            <div class="ticker-bar">
+                <span class="ticker">Markets: <span class="ticker-value" id="ticker-markets">0</span></span>
+                <span class="ticker">Opportunities: <span class="ticker-value" id="ticker-opps">0</span></span>
+            </div>
+        </div>
+        <div class="time" id="current-time">--:--:--</div>
+    </header>
+
+    <section class="control-section">
+        <div class="status-indicator">
+            <div class="status-dot stopped" id="status-dot"></div>
+            <span id="status-text">STOPPED</span>
+        </div>
+        <button class="btn-main btn-run" id="main-btn" onclick="toggleTrading()">
+            RUN
+        </button>
+        <button class="btn-reset" onclick="resetStats()">RESET</button>
+    </section>
+
+    <section class="stats-grid" style="padding: 0 24px;">
+        <div class="stat-card">
+            <div class="stat-label">Balance</div>
+            <div class="stat-value neutral" id="stat-balance">$0.00</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Profit / Loss</div>
+            <div class="stat-value neutral" id="stat-pnl">$0.00</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Win Rate</div>
+            <div class="stat-value neutral" id="stat-winrate">0%</div>
+            <div class="stat-sub" id="stat-record">0W - 0L</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Open Positions</div>
+            <div class="stat-value neutral" id="stat-positions">0</div>
+            <div class="stat-sub" id="stat-total">0 total trades</div>
+        </div>
+    </section>
+
+    <main class="main-content">
+        <div class="card">
+            <div class="card-header">
+                <span>Equity Curve</span>
+                <span id="equity-value">$0.00</span>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="equity-chart" class="chart-canvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>Active Positions</span>
+                <span id="positions-count">0</span>
+            </div>
+            <div class="card-body">
+                <div id="active-positions">
+                    <div class="empty-state">No active positions</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <div class="card-header">
+                <span>Recent Trades</span>
+                <span id="trades-count">0</span>
+            </div>
+            <div class="card-body" style="padding: 0;">
+                <div class="trades-wrapper">
+                    <table class="trades-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>ID</th>
+                                <th>Asset</th>
+                                <th>Side</th>
+                                <th>Contracts</th>
+                                <th>Price</th>
+                                <th>Edge</th>
+                                <th>Status</th>
+                                <th>P&L</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trades-body">
+                            <tr>
+                                <td colspan="9" class="empty-state">No trades yet</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-left">
+            <div class="mode-badge">SAFE COMPOUNDER</div>
+            <span class="connection-status" id="connection-status">Connecting...</span>
+        </div>
+        <div class="time" id="session-time">Session: 00:00:00</div>
+    </footer>
+
+    <script>
+        // State
+        let state = {
+            running: false,
+            balance: 0,
+            initial_balance: 0,
+            pnl: 0,
+            wins: 0,
+            losses: 0,
+            win_rate: 0,
+            open_positions: 0,
+            total_trades: 0,
+            markets_scanned: 0,
+            opportunities_found: 0,
+            equity_history: [],
+            recent_trades: []
+        };
+
+        let ws = null;
+        let sessionStart = null;
+        let chartCtx = null;
+
+        // API URL
+        const API_BASE = window.location.origin;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            connectWebSocket();
+            updateTime();
+            setInterval(updateTime, 1000);
+        });
+
+        // WebSocket Connection
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws`;
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                document.getElementById('connection-status').textContent = 'Connected';
+                document.getElementById('connection-status').classList.add('connected');
+            };
+
+            ws.onmessage = (event) => {
+                const message = JSON.parse(event.data);
+                if (message.type === 'state') {
+                    updateState(message.data);
+                }
+            };
+
+            ws.onclose = () => {
+                document.getElementById('connection-status').textContent = 'Disconnected';
+                document.getElementById('connection-status').classList.remove('connected');
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            ws.onerror = () => {
+                ws.close();
+            };
+
+            // Keep alive
+            setInterval(() => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send('ping');
+                }
+            }, 30000);
+        }
+
+        // Update State
+        function updateState(newState) {
+            state = { ...state, ...newState };
+            renderUI();
+        }
+
+        // Render UI
+        function renderUI() {
+            // Status
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            const mainBtn = document.getElementById('main-btn');
+
+            if (state.running) {
+                statusDot.className = 'status-dot running';
+                statusText.textContent = 'RUNNING';
+                mainBtn.className = 'btn-main btn-stop';
+                mainBtn.textContent = 'STOP';
+                if (!sessionStart) sessionStart = Date.now();
+            } else {
+                statusDot.className = 'status-dot stopped';
+                statusText.textContent = 'STOPPED';
+                mainBtn.className = 'btn-main btn-run';
+                mainBtn.textContent = 'RUN';
+            }
+
+            // Stats
+            document.getElementById('stat-balance').textContent = `$${state.balance.toFixed(2)}`;
+
+            const pnlEl = document.getElementById('stat-pnl');
+            pnlEl.textContent = `${state.pnl >= 0 ? '+' : ''}$${state.pnl.toFixed(2)}`;
+            pnlEl.className = `stat-value ${state.pnl >= 0 ? 'profit' : 'loss'}`;
+
+            const winrate = (state.win_rate * 100).toFixed(0);
+            document.getElementById('stat-winrate').textContent = `${winrate}%`;
+            document.getElementById('stat-record').textContent = `${state.wins}W - ${state.losses}L`;
+
+            document.getElementById('stat-positions').textContent = state.open_positions;
+            document.getElementById('stat-total').textContent = `${state.total_trades} total trades`;
+
+            document.getElementById('equity-value').textContent = `$${state.balance.toFixed(2)}`;
+            document.getElementById('positions-count').textContent = state.open_positions;
+            document.getElementById('trades-count').textContent = state.recent_trades.length;
+
+            // Update ticker bar with scan info
+            document.getElementById('ticker-markets').textContent = state.markets_scanned || 0;
+            document.getElementById('ticker-opps').textContent = state.opportunities_found || 0;
+
+            // Chart
+            renderChart();
+
+            // Trades Table
+            renderTrades();
+
+            // Active positions
+            renderPositions();
+        }
+
+        // Chart
+        function initChart() {
+            const canvas = document.getElementById('equity-chart');
+            chartCtx = canvas.getContext('2d');
+
+            // Set canvas size
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        function renderChart() {
+            if (!chartCtx) return;
+
+            const canvas = chartCtx.canvas;
+            const width = canvas.width;
+            const height = canvas.height;
+            const padding = 40;
+
+            // Clear
+            chartCtx.fillStyle = '#1a1a24';
+            chartCtx.fillRect(0, 0, width, height);
+
+            // If no data, show starting point
+            let data = state.equity_history;
+            if (data.length < 2) {
+                data = [
+                    { value: state.initial_balance || state.balance },
+                    { value: state.balance }
+                ];
+            }
+
+            const values = data.map(d => d.value);
+            const minVal = Math.min(...values) * 0.99;
+            const maxVal = Math.max(...values) * 1.01;
+            const range = maxVal - minVal || 1;
+
+            // Draw grid
+            chartCtx.strokeStyle = '#2a2a3a';
+            chartCtx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = padding + (height - 2 * padding) * (i / 4);
+                chartCtx.beginPath();
+                chartCtx.moveTo(padding, y);
+                chartCtx.lineTo(width - padding, y);
+                chartCtx.stroke();
+
+                // Y-axis labels
+                const val = maxVal - (range * (i / 4));
+                chartCtx.fillStyle = '#555';
+                chartCtx.font = '10px monospace';
+                chartCtx.fillText(`$${val.toFixed(2)}`, 5, y + 3);
+            }
+
+            // Draw line
+            chartCtx.strokeStyle = state.pnl >= 0 ? '#00ff88' : '#ff4444';
+            chartCtx.lineWidth = 2;
+            chartCtx.beginPath();
+
+            data.forEach((d, i) => {
+                const x = padding + (width - 2 * padding) * (i / Math.max(data.length - 1, 1));
+                const y = height - padding - (height - 2 * padding) * ((d.value - minVal) / range);
+
+                if (i === 0) {
+                    chartCtx.moveTo(x, y);
+                } else {
+                    chartCtx.lineTo(x, y);
+                }
+            });
+            chartCtx.stroke();
+
+            // Fill area
+            const lastX = padding + (width - 2 * padding);
+            chartCtx.lineTo(lastX, height - padding);
+            chartCtx.lineTo(padding, height - padding);
+            chartCtx.closePath();
+            chartCtx.fillStyle = state.pnl >= 0 ? 'rgba(0, 255, 136, 0.1)' : 'rgba(255, 68, 68, 0.1)';
+            chartCtx.fill();
+
+            // Current value marker
+            if (data.length > 0) {
+                const lastVal = values[values.length - 1];
+                const x = padding + (width - 2 * padding);
+                const y = height - padding - (height - 2 * padding) * ((lastVal - minVal) / range);
+
+                chartCtx.fillStyle = state.pnl >= 0 ? '#00ff88' : '#ff4444';
+                chartCtx.beginPath();
+                chartCtx.arc(x, y, 5, 0, Math.PI * 2);
+                chartCtx.fill();
+            }
+        }
+
+        // Trades Table
+        function renderTrades() {
+            const tbody = document.getElementById('trades-body');
+
+            if (state.recent_trades.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No trades yet</td></tr>';
+                return;
+            }
+
+            const rows = [...state.recent_trades].reverse().map(trade => {
+                const time = new Date(trade.timestamp).toLocaleTimeString();
+                const pnl = trade.pnl !== null
+                    ? `<span class="${trade.pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}">${trade.pnl >= 0 ? '+' : ''}$${Math.abs(trade.pnl).toFixed(2)}</span>`
+                    : '--';
+                const statusClass = trade.status === 'won' ? 'badge-won' : trade.status === 'lost' ? 'badge-lost' : 'badge-open';
+                const sideClass = trade.side === 'YES' ? 'badge-yes' : 'badge-no';
+
+                return `
+                    <tr>
+                        <td>${time}</td>
+                        <td>${trade.id}</td>
+                        <td>${trade.asset}</td>
+                        <td><span class="badge ${sideClass}">${trade.side}</span></td>
+                        <td>${trade.contracts}</td>
+                        <td>${(trade.price * 100).toFixed(0)}¢</td>
+                        <td>${((trade.edge || 0) * 100).toFixed(0)}¢</td>
+                        <td><span class="badge ${statusClass}">${trade.status.toUpperCase()}</span></td>
+                        <td>${pnl}</td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = rows.join('');
+        }
+
+        // Active Positions
+        function renderPositions() {
+            const container = document.getElementById('active-positions');
+            const openTrades = state.recent_trades.filter(t => t.status === 'open');
+
+            if (openTrades.length === 0) {
+                container.innerHTML = '<div class="empty-state">No active positions</div>';
+                return;
+            }
+
+            const items = openTrades.map(trade => {
+                const sideClass = trade.side === 'YES' ? 'badge-yes' : 'badge-no';
+                return `
+                    <div class="position-item">
+                        <div class="position-info">
+                            <span class="badge ${sideClass}">${trade.side}</span>
+                            <span class="position-asset">${trade.asset}</span>
+                            <span class="position-details">${trade.contracts}x @ ${(trade.price * 100).toFixed(0)}¢</span>
+                        </div>
+                        <div class="position-details">Edge: ${((trade.edge || 0) * 100).toFixed(0)}¢</div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = items.join('');
+        }
+
+        // Controls
+        async function toggleTrading() {
+            const endpoint = state.running ? '/api/stop' : '/api/start';
+            try {
+                await fetch(endpoint, { method: 'POST' });
+            } catch (e) {
+                console.error('Toggle error:', e);
+            }
+        }
+
+        async function resetStats() {
+            if (confirm('Reset all statistics?')) {
+                try {
+                    await fetch('/api/reset', { method: 'POST' });
+                    sessionStart = null;
+                } catch (e) {
+                    console.error('Reset error:', e);
+                }
+            }
+        }
+
+        // Time Updates
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = now.toLocaleTimeString();
+
+            if (sessionStart && state.running) {
+                const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+                const hours = Math.floor(elapsed / 3600);
+                const mins = Math.floor((elapsed % 3600) / 60);
+                const secs = elapsed % 60;
+                document.getElementById('session-time').textContent =
+                    `Session: ${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+        }
+
+        // Handle resize
+        window.addEventListener('resize', () => {
+            initChart();
+            renderChart();
+        });
+    </script>
+</body>
+</html>
